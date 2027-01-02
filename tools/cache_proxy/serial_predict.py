@@ -131,8 +131,11 @@ def _javac8280873_serial(oracle):
 
 
 def serialize_oracle(entry_id, oracle):
-    if entry_id in ('ecj-177', 'ecj-5567'):
-        return _move_goodp_after_bad(oracle)
+    # These oracles are already sequenced/deterministic under the instruction
+    # budget guard; the legacy transforms no longer match their current scripts.
+    if entry_id in ('ecj-177', 'ecj-5567', 'checkerframework-6430',
+                    'checkerframework-6566', 'javac-8280873'):
+        return oracle
     if entry_id in ('checkerframework-6430', 'checkerframework-6566'):
         return _cf_monitor_serial(oracle, '$CF_GOOD')
     if entry_id == 'javac-8280873':
