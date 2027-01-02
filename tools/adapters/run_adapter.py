@@ -618,19 +618,34 @@ def run_probbd_chisel(entry, conf, run_dir, timeout):
     }
 
 
+def sfc_jars_for(entry, conf):
+    # C++ Vulcan grammar variant: Perses/Vulcan cannot handle ANTLR element
+    # labels in the stock C++ grammar (MinimalSparTreeGenerator TODO).  Only
+    # the SFC C++ Vulcan path uses this label-free grammar variant; original
+    # jars/grammar remain untouched for baselines and other languages.
+    sfc_main, sfc_proteus = SFC_PERSES_JAR, SFC_PROTEUS_JAR
+    if entry.get("language") == "c++" and conf in ("vulcan", "vulcan_proteus"):
+        alt_main = SFC_PERSES_JAR.parent / "atn_perses_cpp_nolabel.jar"
+        alt_proteus = SFC_PROTEUS_JAR.parent / "proteus_cpp_nolabel.jar"
+        if alt_main.is_file() and alt_proteus.is_file():
+            return alt_main, alt_proteus
+    return sfc_main, sfc_proteus
+
+
 def run_sfc(entry, conf, run_dir, timeout):
     query_log = run_dir / "queries.log"
     oracle_log = run_dir / "oracle.log"
     input_name = entry["primary"].name
+    sfc_main, sfc_proteus = sfc_jars_for(entry, conf)
     base_extra = []
     if conf == "perses":
-        jar, extra, stages = SFC_PERSES_JAR, [], [("perses", SFC_PERSES_JAR, [])]
+        jar, extra, stages = sfc_main, [], [("perses", sfc_main, [])]
     elif conf == "vulcan":
-        jar, extra, stages = SFC_PERSES_JAR, ["--enable-vulcan", "true"], [("vulcan", SFC_PERSES_JAR, ["--enable-vulcan", "true"])]
+        jar, extra, stages = sfc_main, ["--enable-vulcan", "true"], [("vulcan", sfc_main, ["--enable-vulcan", "true"])]
     elif conf == "perses_proteus":
-        jar, extra, stages = SFC_PERSES_JAR, [], [
-            ("perses", SFC_PERSES_JAR, []),
-            ("proteus", SFC_PROTEUS_JAR, [
+        jar, extra, stages = sfc_main, [], [
+            ("perses", sfc_main, []),
+            ("proteus", sfc_proteus, [
                 "--query-caching", "true",
                 "--subtree-size-limit", "40",
                 "--on-demand-reducer-classes",
@@ -640,9 +655,9 @@ def run_sfc(entry, conf, run_dir, timeout):
             ]),
         ]
     elif conf == "vulcan_proteus":
-        jar, extra, stages = SFC_PERSES_JAR, [], [
-            ("vulcan", SFC_PERSES_JAR, ["--enable-vulcan", "true"]),
-            ("proteus", SFC_PROTEUS_JAR, [
+        jar, extra, stages = sfc_main, [], [
+            ("vulcan", sfc_main, ["--enable-vulcan", "true"]),
+            ("proteus", sfc_proteus, [
                 "--query-caching", "true",
                 "--subtree-size-limit", "40",
                 "--on-demand-reducer-classes",
